@@ -37,7 +37,8 @@
         "database",
         "monetary",
         "puppeteer",
-        "cron"
+        "cron",
+        "qrcode"
       ],
       "optional": [
         "assets"

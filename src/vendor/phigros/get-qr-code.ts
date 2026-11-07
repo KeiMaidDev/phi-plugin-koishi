@@ -1,7 +1,6 @@
 // @ts-nocheck
 import LCHelper from "./taptap/lc-helper";
 import TapTapHelper from "./taptap/tap-tap-helper";
-import QRCode from 'qrcode'
 
 export default new class getQRcode {
     /**
@@ -9,14 +8,6 @@ export default new class getQRcode {
      */
     async getRequest(useGlobal = false) {
         return await TapTapHelper.requestLoginQrCode(undefined, useGlobal)
-    }
-
-    /**
-     * @param {string} url
-     * @param {boolean} [useGlobal]
-     */
-    async getQRcode(url, useGlobal = false) {
-        return await QRCode.toBuffer(url, { scale: 10 })
     }
 
     /**

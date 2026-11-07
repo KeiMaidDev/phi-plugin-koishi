@@ -496,6 +496,9 @@ export function createKoishiAdapter(ctx, options = {}) {
         getPuppeteerService() {
             return ctx?.puppeteer
         },
+        getQrcodeService() {
+            return ctx?.qrcode
+        },
         segment: {
             image(data) {
                 data = imageSource(data)

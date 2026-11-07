@@ -1,5 +1,6 @@
 // @ts-nocheck
 import type { PhiRuntime } from '../../runtime-context'
+import { h } from 'koishi'
 import { PHI_COMMAND_HEAD } from '../../constants'
 
 import send from '../../render/send'
@@ -16,7 +17,6 @@ import getNotes from '../../domain/user/get-notes'
 import { APII18NCN } from '../../domain/game/const-num'
 import phiPluginBase from '../base-class'
 import logger from '../../utils/logger'
-import segment from '../../platform/segment'
 import getInfo from '../../domain/game/get-info'
 import picmodle from '../../render/pic-model'
 import { canUseApi } from '../../domain/user/api-permission'
@@ -142,7 +142,7 @@ export class phisstk extends phiPluginBase {
                     await send.promptWithAt(e, `请点击下方按钮登录 TapTap。登录链接仅限本人使用；登录可能造成账号及财产损失，请仅在信任本 Bot 时操作。\n链接剩余时间：${qrcodeTimeOut} 秒`, {
                         kind: 'info',
                         actions: [{ type: 'link', href: qrcode, label: 'TapTap' }],
-                        fallback: async () => [segment.image(await getQRcode.getQRcode(qrcode)), `请使用 TapTap 扫描二维码完成登录。二维码仅限本人使用；登录可能造成账号及财产损失，请仅在信任本 Bot 时操作。\n二维码剩余时间：${qrcodeTimeOut} 秒`],
+                        fallback: async () => [...h.parse(await platform.getQrcodeService().generateQRCode(qrcode, { scale: 10 })), `请使用 TapTap 扫描二维码完成登录。二维码仅限本人使用；登录可能造成账号及财产损失，请仅在信任本 Bot 时操作。\n二维码剩余时间：${qrcodeTimeOut} 秒`],
                         recallMsg: recallTime,
                     });
                 } else {
@@ -157,7 +157,7 @@ export class phisstk extends phiPluginBase {
                 qrCodeMsg = await send.promptWithAt(e, '请点击下方按钮登录 TapTap。登录链接仅限本人使用；登录可能造成账号及财产损失，请仅在信任本 Bot 时操作。', {
                     kind: 'info',
                     actions: [{ type: 'link', href: request.data.qrcode_url, label: 'TapTap' }],
-                    fallback: async () => [segment.image(await getQRcode.getQRcode(request.data.qrcode_url)), '请使用 TapTap 扫描二维码完成登录。二维码仅限本人使用；登录可能造成账号及财产损失，请仅在信任本 Bot 时操作。'],
+                    fallback: async () => [...h.parse(await platform.getQrcodeService().generateQRCode(request.data.qrcode_url, { scale: 10 })), '请使用 TapTap 扫描二维码完成登录。二维码仅限本人使用；登录可能造成账号及财产损失，请仅在信任本 Bot 时操作。'],
                     recallMsg: 60,
                 });
             } else {

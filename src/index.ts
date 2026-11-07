@@ -10,7 +10,7 @@ export { Config }
 export type { PhiConfig }
 export const name = 'phi-plugin-koishi'
 export const inject = {
-  required: ['database', 'monetary', 'puppeteer', 'cron'],
+  required: ['database', 'monetary', 'puppeteer', 'cron', 'qrcode'],
   optional: ['assets'],
 }
 

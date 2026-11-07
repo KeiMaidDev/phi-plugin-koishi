@@ -8,6 +8,19 @@ declare module 'koishi' {
 
   interface Context {
     monetary: Monetary
+    qrcode: Qrcode
+  }
+
+  interface Qrcode {
+    generateQRCode(text: string, options?: QrcodeOptions): Promise<string>
+  }
+
+  interface QrcodeOptions {
+    margin?: number
+    scale?: number
+    width?: number
+    dark?: string
+    light?: string
   }
 
   interface Tables {
