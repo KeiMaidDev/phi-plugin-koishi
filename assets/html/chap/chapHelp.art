@@ -1,0 +1,75 @@
+{{extend defaultLayout}}
+{{block 'css'}}
+    <link rel="stylesheet" href="{{_res_path}}html/chap/chapHelp.css">
+{{/block}}
+{{block 'main'}}
+    <div class="background">
+        <img src="{{_res_path}}original_ill/chap/MainStory9.png" alt="{{illustration}}" />
+    </div>
+    <!--
+        布局参数：改这几个 set 就能调整整页排布，单位都是三角网格的格数。
+
+          cols     每行章节数
+          rowStep  相邻两行的 row 间隔（竖向间距 = rowStep · th）
+          colStep  相邻两章的 col 间隔（横向间距 = colStep · side）
+          topRow   首行曲绘卡所在的 row
+          leftCol  首列曲绘卡所在的 col
+
+        col 的逐行补偿必须取 rowStep / 2：row 每 +1，x 就 +side/2，
+        不抵消的话整页会一行比一行往右移。
+    -->
+    {{set cols = 3}}
+    {{set rowStep = 3}}
+    {{set colStep = 6}}
+    {{set topRow = 5}}
+    {{set leftCol = 2.5}}
+    {{set rows = Math.max(1, Math.ceil(chapters.length / cols))}}
+    <div class="stage phigrOS-grid chapHelp" style="--help-rows: {{rows}}; --help-top-row: {{topRow}}; --help-row-step: {{rowStep}}">
+        <div class="helpHeader">
+            <div class="helpHeader__left">
+                <span class="helpHeader__tri"></span>
+                <div class="helpHeader__text">
+                    <p class="helpHeader__name">Phigros</p>
+                    <p class="helpHeader__desc">CHAPTER GUIDE</p>
+                </div>
+            </div>
+            <div class="helpHeader__right">
+                <p class="helpHeader__count">{{chapters.length}} CHAPTERS</p>
+                <div class="helpHeader__ver"><p>{{Version.phigros || Version.ver}}</p></div>
+            </div>
+        </div>
+        <!--
+            每章两个格点，相对偏移沿用 chapHelp-orz.html：
+            别名框恒在 (曲绘卡 row + 1, 曲绘卡 col + 0.5)。
+            rowBox 自带 translate(0,-100%)，会以底边贴住六边形底边、从右下角伸出去。
+            rowBox 写在前面，保证它压在曲绘卡上层。
+
+            三角网格由 phigrOS.css 的 .phigrOS-grid::before 用 repeating-linear-gradient
+            铺出，不依赖 canvas 与页面脚本，shotium 后端同样能出网格。
+        -->
+        {{each chapters ch index}}
+        {{set r = Math.floor(index / cols)}}
+        {{set c = index % cols}}
+        {{set sixRow = topRow + rowStep * r}}
+        {{set sixCol = leftCol + colStep * c - rowStep / 2 * r - (r % 2 === 0 ? 0.5 : 0)}}
+        <div class="grid-point" style="--row: {{sixRow + 1}}; --col: {{sixCol + 0.5}}">
+            <div class="rowBox">
+                <i></i><i></i><i></i><i></i>
+                <div class="title">别名</div>
+                <div class="content">{{each ch.displayAliases aliasText}}<span>{{aliasText}}</span>{{/each}}</div>
+            </div>
+        </div>
+        <div class="grid-point" style="--row: {{sixRow}}; --col: {{sixCol}}">
+            <div class="sixLineBox">
+                <img src="{{ch.ill}}" alt="{{ch.name}}">
+                <div class="boxName">{{ch.name}}</div>
+            </div>
+            <div class="sixLine"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        {{/each}}
+        <div class="chapFooter">
+            <div class="phi-plugin"><p>{{_plugin}}</p></div>
+            <div class="ver"><p>{{Version.ver}}</p></div>
+        </div>
+    </div>
+{{/block}}
