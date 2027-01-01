@@ -34,6 +34,63 @@ import {
 
 /**@import {botEvent} from '../base-class' */
 
+const BIND_WRAPPER_PAIRS = [
+    ['<', '>'],
+    ['(', ')'],
+    ['[', ']'],
+    ['「', '」'],
+    ['【', '】'],
+    ['"', '"'],
+    ["'", "'"],
+    ['`', '`'],
+]
+
+/**
+ * 还原绑定参数中常见的 XML/HTML 转义实体（最后处理 `&amp;` 以避免二次解码）。
+ * @param {string} value
+ * @returns {string}
+ */
+function unescapeBindXmlEntities(value) {
+    return value
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&apos;|&#39;/gi, "'")
+        .replace(/&amp;/gi, '&')
+}
+
+/**
+ * 剥离一层对称成对的首尾包裹符并对内部结果执行 trim；不对称符号原样返回。
+ * @param {string} value
+ * @returns {string}
+ */
+function unwrapSingleBindPair(value) {
+    for (const [open, close] of BIND_WRAPPER_PAIRS) {
+        if (value.length >= open.length + close.length && value.startsWith(open) && value.endsWith(close)) {
+            return value.slice(open.length, value.length - close.length).trim()
+        }
+    }
+    return value
+}
+
+/**
+ * 严格解析绑定参数类型，防止畸形 sessionToken 被兜底提取为查分 ID。
+ * @param {unknown} rawArg
+ * @returns {{ kind: 'empty' | 'qrcode' | 'invalid' } | { kind: 'sessionToken' | 'apiId', value: string }}
+ */
+function parseBindCredential(rawArg) {
+    const trimmed = String(rawArg ?? '').trim()
+    if (!trimmed) return { kind: 'empty' }
+
+    const normalized = unwrapSingleBindPair(unescapeBindXmlEntities(trimmed).trim())
+    if (!normalized) return { kind: 'invalid' }
+
+    if (/^qrcode$/i.test(normalized)) return { kind: 'qrcode' }
+    if (/^[0-9a-zA-Z]{25}$/.test(normalized)) return { kind: 'sessionToken', value: normalized }
+    if (/^\d+$/.test(normalized)) return { kind: 'apiId', value: normalized }
+    return { kind: 'invalid' }
+}
+
 export class phisstk extends phiPluginBase {
     constructor(runtime: PhiRuntime) {
         super({
@@ -86,8 +143,10 @@ export class phisstk extends phiPluginBase {
             return false
         }
 
-        let sessionToken =/**@type {phigrosToken} */ (e.msg.replace(/[#/](.*?)(cn|gb)?(绑定|bind)(\s*)/, "").match(/[0-9a-zA-Z]{25}|qrcode/g)?.[0])
-        const useWhich = e.msg.match(/[#/](.*?)(cn|gb)?(绑定|bind)(\s*)/)?.[2]
+        const bindHeadRegex = /[#/](.*?)(cn|gb)?(绑定|bind)(\s*)/
+        const useWhich = e.msg.match(bindHeadRegex)?.[2]
+        const rawArg = e.msg.replace(bindHeadRegex, '')
+        const parsed = parseBindCredential(rawArg)
 
         /** @type {boolean} */
         let isGlobal = useWhich ? useWhich === 'gb' : this.config.defaultGlobal;
@@ -98,10 +157,23 @@ export class phisstk extends phiPluginBase {
         const simpleReply = this.config.SimpleBindReply
 
         let localPhigrosToken = await credentials.getSessionToken()
+        /** @type {phigrosToken} */
+        let sessionToken
 
-        if (!sessionToken) {
-            let apiId = e.msg.replace(/[#/](.*?)(绑定|bind)(\s*)/, "").match(/[0-9]+/g)?.[0]
-            if (apiId && allowApi) {
+        if (parsed.kind === 'invalid') {
+            const expected = allowApi
+                ? '25 位 sessionToken、纯数字查分 ID 或 qrcode'
+                : '25 位 sessionToken 或 qrcode'
+            send.promptWithAt(e, `绑定参数格式不正确，请提供 ${expected}。\n\n${getBindingReminder(e, this.config)}`, {
+                kind: 'warning',
+                actions: bindingPromptActions(),
+            })
+            return false
+        }
+
+        if (parsed.kind === 'apiId') {
+            const apiId = parsed.value
+            if (allowApi) {
                 const result = await credentials.bindWithApiId(apiId)
                 if (result?.apiUserId) {
                     let resMsg = `绑定成功！您的查分ID为：${result.apiUserId}，请妥善保管嗷！`
@@ -117,16 +189,18 @@ export class phisstk extends phiPluginBase {
                     return false
                 }
             } else {
-                if (apiId) {
-                    send.promptWithAt(e, `当前未连接查分 API，暂时无法使用查分 ID 绑定。\n\n${getBindingReminder(e, this.config)}`, { kind: 'warning', actions: bindingPromptActions() })
-                    return false
-                }
+                send.promptWithAt(e, `当前未连接查分 API，暂时无法使用查分 ID 绑定。\n\n${getBindingReminder(e, this.config)}`, { kind: 'warning', actions: bindingPromptActions() })
+                return false
             }
+        } else if (parsed.kind === 'empty') {
             if (!localPhigrosToken) {
                 send.promptWithAt(e, getBindingReminder(e, this.config), { kind: 'warning', actions: bindingPromptActions() })
                 return false
             }
-
+        } else if (parsed.kind === 'qrcode') {
+            sessionToken = /**@type {phigrosToken} */ ('qrcode')
+        } else if (parsed.kind === 'sessionToken') {
+            sessionToken = /**@type {phigrosToken} */ (parsed.value)
         }
 
         if (sessionToken == "qrcode") {
